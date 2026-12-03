@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Comment nous mesurons</title>
+<link rel="icon" href="data:,">
+<style>body{margin:0;font:1.05rem/1.6 system-ui,sans-serif;color:#17241c;background:#f7f8f3}
+header{position:sticky;top:0;background:#14432a;color:#fff;padding:.6rem 1rem}
+nav{display:flex;flex-wrap:wrap;gap:1rem}
+nav a{color:#fff}
+nav a[aria-current]{font-weight:700;text-decoration:none}
+#meter{margin:.4rem 0 0;font-variant-numeric:tabular-nums}
+main{max-width:42rem;margin:auto;padding:1rem}
+img{display:block;width:100%;height:auto;margin:1rem 0;border-radius:.5rem}
+.alt{border-left:4px solid #14432a;padding:.5rem 1rem;background:#e8ede3}
+.skip{position:absolute;left:-999px}
+.skip:focus{left:.5rem;top:.5rem;z-index:9;background:#fff;color:#14432a;padding:.5rem}
+:focus-visible{outline:3px solid #e69500;outline-offset:2px}
+main{scroll-margin-top:9rem}
+#stats{max-width:42rem;margin:auto;padding:.5rem 1rem 0;font-size:.9rem}
+#hist{display:flex;align-items:flex-end;gap:.4rem;margin:0;padding:0;list-style:none;font-size:.8rem;text-align:center}
+#hist li{flex:1;max-width:4rem}
+#hist span{display:block;background:#14432a;min-height:2px}
+table{border-collapse:collapse}td,th{border:1px solid #9aab9f;padding:.3rem .6rem;text-align:left}
+</style>
+<a class="skip" href="#c">Aller au contenu</a>
+<header><nav aria-label="Principale"><a href="index.html">Accueil</a><a href="eroom.html">EROOM</a><a href="eco.html">Éco-conception</a><a href="mesure.html" aria-current=page>Notre mesure</a><a href="apropos.html">À propos</a></nav><p id="meter">Mesure du poids : JavaScript requis.</p></header>
+<section id="stats" aria-label="Bilan de la session"><ol id="hist" aria-label="Poids des pages visitées, en Ko"></ol><p id="save"></p><button id="reset" type="button" hidden>Nouvelle session</button></section>
+<main id="c" tabindex="-1"><h1>Comment nous mesurons</h1><p>Le poids d'une page est la taille de son HTML (CSS et JavaScript inclus), fournie par le navigateur, plus celle des images affichées. Les en-têtes HTTP ne sont pas comptés. Un fichier repris du cache est compté quand même.</p><p>1 Ko = 1000 octets.</p><p>« Économisé » compare le poids réel à la même page avec toutes ses images en 1600 px.</p><h2>La règle</h2><p>Budget d'une page = le plus grand entre 20 Ko et les deux tiers du poids de la page précédente. Recharger ou revenir en arrière compte comme une nouvelle page.</p><img data-v="img/flou-1600.webp:10972 img/flou-800.webp:3912 img/flou-400.webp:1354" alt="Image : fond flou aux tons verts" width="1600" height="900"></main>
+<script>const MIN = 20000; // seuil minimal en octets
+let history_ = JSON.parse(sessionStorage.getItem('h') || '[]'); // pages précédentes
+const prev = history_.length ? history_[history_.length - 1].w : 0;
+const budget = prev ? Math.max(MIN, Math.floor(prev * 2 / 3)) : Infinity;
+let stop = false; // vrai : ne plus enregistrer cette page
+
+addEventListener('DOMContentLoaded', () => {
+  let weight = performance.getEntriesByType('navigation')[0].encodedBodySize;
+  let full = weight; // poids avec toutes les images en grand
+
+  // Pour chaque image : la plus grande version qui tient dans le budget, sinon son texte.
+  for (const img of document.querySelectorAll('img[data-v]')) {
+    const versions = img.dataset.v.split(' ').map(v => v.split(':'));
+    full += Number(versions[0][1]);
+    const pick = versions.find(([, size]) => weight + Number(size) <= budget * 0.95);
+    if (pick) {
+      weight += Number(pick[1]);
+      img.src = pick[0];
+    } else {
+      const p = document.createElement('p');
+      p.className = 'alt';
+      p.textContent = img.alt;
+      img.replaceWith(p);
+    }
+  }
+
+  const $ = id => document.getElementById(id);
+  const num = n => (n / 1000).toFixed(1).replace('.', ',');
+  const ko = n => num(n) + ' Ko';
+  const all = [...history_, { w: weight, full }];
+  const sum = key => all.reduce((s, e) => s + e[key], 0);
+
+  let proof = '1re page : référence';
+  if (prev) {
+    const pct = Math.round((weight - prev) / prev * 100);
+    proof = `${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.abs(pct)} % vs page précédente ${weight <= budget ? '✓' : '✗'}`;
+    if (weight > prev * 2 / 3) proof += ' (sous le seuil de 20 Ko)';
+  }
+  $('meter').textContent = `Page : ${ko(weight)} | Session : ${ko(sum('w'))} | ${proof}`;
+  $('save').textContent = `Économisé face à la version complète : ${ko(full - weight)} sur cette page, ${ko(sum('full') - sum('w'))} sur la session.`;
+
+  const shown = all.slice(-8);
+  const max = Math.max(...shown.map(e => e.w));
+  for (const e of shown) {
+    const li = document.createElement('li');
+    const bar = document.createElement('span');
+    bar.style.height = `${e.w / max * 3}rem`;
+    bar.setAttribute('aria-hidden', 'true');
+    li.append(bar, num(e.w));
+    $('hist').append(li);
+  }
+
+  $('reset').hidden = false;
+  $('reset').onclick = () => {
+    stop = true;
+    sessionStorage.clear();
+    location.href = 'index.html';
+  };
+
+  addEventListener('pagehide', () => {
+    if (!stop) sessionStorage.setItem('h', JSON.stringify(all));
+  });
+});
+// Retour arrière depuis le cache : recharger sans réenregistrer l'ancienne page.
+addEventListener('pageshow', e => { if (e.persisted) { stop = true; location.reload(); } });
+</script>
+</html>
