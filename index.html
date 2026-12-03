@@ -30,6 +30,8 @@ table{border-collapse:collapse}td,th{border:1px solid #9aab9f;padding:.3rem .6re
 <main id="c" tabindex="-1"><h1>Un web qui s'allège</h1><p>Sur ce site, chaque page visitée doit peser au plus les deux tiers de la précédente, jusqu'à un seuil de 20 Ko. Naviguez et observez le compteur.</p><img data-v="img/serveurs-1600.avif:118328 img/serveurs-800.avif:36532 img/serveurs-400.avif:11102" alt="Photo : vue aérienne d’un centre de données et de ses installations de refroidissement" width="1600" height="900"><h2>Moins lourd, aussi utile</h2><p>Le texte reste toujours complet. Seules les illustrations s'adaptent.</p><img data-v="img/dechets-1600.avif:34910 img/dechets-800.avif:17077 img/dechets-400.avif:7697" alt="Photo : cartes électroniques et câbles à recycler, devant deux personnes en t-shirt orange" width="1600" height="900"><img data-v="img/solaire-1600.avif:108148 img/solaire-800.avif:31707 img/solaire-400.avif:9852" alt="Photo : rangées de panneaux solaires devant des arbres" width="1600" height="900"></main>
 <script>const MIN = 20000; // seuil minimal en octets
 let history_ = JSON.parse(sessionStorage.getItem('h') || '[]'); // pages précédentes
+// Recharger n'est pas changer de page : on remplace la dernière entrée.
+if (performance.getEntriesByType('navigation')[0].type === 'reload' && history_.at(-1)?.p === location.pathname) history_.pop();
 const prev = history_.length ? history_[history_.length - 1].w : 0;
 const budget = prev ? Math.max(MIN, Math.floor(prev * 2 / 3)) : Infinity;
 let stop = false; // vrai : ne plus enregistrer cette page
@@ -57,7 +59,7 @@ addEventListener('DOMContentLoaded', () => {
   const $ = id => document.getElementById(id);
   const num = n => (n / 1000).toFixed(1).replace('.', ',');
   const ko = n => num(n) + ' Ko';
-  const all = [...history_, { w: weight, full }];
+  const all = [...history_, { p: location.pathname, w: weight, full }];
   const sum = key => all.reduce((s, e) => s + e[key], 0);
 
   let proof = '1re page : référence';

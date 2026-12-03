@@ -27,9 +27,11 @@ table{border-collapse:collapse}td,th{border:1px solid #9aab9f;padding:.3rem .6re
 <a class="skip" href="#c">Aller au contenu</a>
 <header><nav aria-label="Principale"><a href="index.html">Accueil</a><a href="eroom.html">EROOM</a><a href="eco.html">Éco-conception</a><a href="mesure.html" aria-current=page>Notre mesure</a><a href="apropos.html">À propos</a></nav><p id="meter">Mesure du poids : JavaScript requis.</p></header>
 <section id="stats" aria-label="Bilan de la session"><ol id="hist" aria-label="Poids des pages visitées, en Ko"></ol><p id="save"></p><button id="reset" type="button" hidden>Nouvelle session</button></section>
-<main id="c" tabindex="-1"><h1>Comment nous mesurons</h1><p>Le poids d'une page est la taille de son HTML (CSS et JavaScript inclus), fournie par le navigateur, plus celle des images affichées. Les en-têtes HTTP ne sont pas comptés. Un fichier repris du cache est compté quand même.</p><p>1 Ko = 1000 octets.</p><p>« Économisé » compare le poids réel à la même page avec toutes ses images en 1600 px.</p><h2>La règle</h2><p>Budget d'une page = le plus grand entre 20 Ko et les deux tiers du poids de la page précédente. Recharger ou revenir en arrière compte comme une nouvelle page.</p><img data-v="img/eoliennes-1600.avif:22717 img/eoliennes-800.avif:7016 img/eoliennes-400.avif:2860" alt="Photo : trois éoliennes dans des champs sous un ciel bleu" width="1600" height="900"></main>
+<main id="c" tabindex="-1"><h1>Comment nous mesurons</h1><p>Le poids d'une page est la taille de son HTML (CSS et JavaScript inclus), fournie par le navigateur, plus celle des images affichées. Les en-têtes HTTP ne sont pas comptés. Un fichier repris du cache est compté quand même.</p><p>1 Ko = 1000 octets.</p><p>« Économisé » compare le poids réel à la même page avec toutes ses images en 1600 px.</p><h2>La règle</h2><p>Budget d'une page = le plus grand entre 20 Ko et les deux tiers du poids de la page précédente. Revenir en arrière compte comme une nouvelle page, mais pas recharger la même page.</p><img data-v="img/eoliennes-1600.avif:22717 img/eoliennes-800.avif:7016 img/eoliennes-400.avif:2860" alt="Photo : trois éoliennes dans des champs sous un ciel bleu" width="1600" height="900"></main>
 <script>const MIN = 20000; // seuil minimal en octets
 let history_ = JSON.parse(sessionStorage.getItem('h') || '[]'); // pages précédentes
+// Recharger n'est pas changer de page : on remplace la dernière entrée.
+if (performance.getEntriesByType('navigation')[0].type === 'reload' && history_.at(-1)?.p === location.pathname) history_.pop();
 const prev = history_.length ? history_[history_.length - 1].w : 0;
 const budget = prev ? Math.max(MIN, Math.floor(prev * 2 / 3)) : Infinity;
 let stop = false; // vrai : ne plus enregistrer cette page
@@ -57,7 +59,7 @@ addEventListener('DOMContentLoaded', () => {
   const $ = id => document.getElementById(id);
   const num = n => (n / 1000).toFixed(1).replace('.', ',');
   const ko = n => num(n) + ' Ko';
-  const all = [...history_, { w: weight, full }];
+  const all = [...history_, { p: location.pathname, w: weight, full }];
   const sum = key => all.reduce((s, e) => s + e[key], 0);
 
   let proof = '1re page : référence';
