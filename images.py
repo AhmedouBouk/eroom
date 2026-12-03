@@ -1,8 +1,8 @@
 """Génère les images du site. Usage : python images.py  (nécessite Pillow >= 11.3)
-Placer les sources dans originals/ : colline, feuilles, foret, flou (.jpg ou .png).
+Placer les sources dans originals/ : serveurs, dechets, solaire, eoliennes (.jpg ou .png).
 Pour chaque largeur, garde le plus petit de WebP et AVIF et met à jour les pages."""
 import glob, io, os, re
-from PIL import Image
+from PIL import Image, ImageOps
 
 pages = {f: open(f, encoding='utf-8').read() for f in glob.glob('*.html')}
 for src in glob.glob('originals/*'):
@@ -11,9 +11,9 @@ for src in glob.glob('originals/*'):
     for width in (1600, 800, 400):
         if image.width < width:
             print(f'Attention : {src} fait moins de {width} px de large')
-        resized = image.resize((width, round(image.height * width / image.width)))
+        resized = ImageOps.fit(image, (width, width * 9 // 16), Image.LANCZOS)  # recadrage 16:9
         results = {}
-        for ext, quality in (('webp', 70), ('avif', 50)):
+        for ext, quality in (('webp', 45), ('avif', 38)):
             buffer = io.BytesIO()
             resized.save(buffer, ext.upper(), quality=quality)
             results[ext] = buffer.getvalue()
